@@ -475,6 +475,38 @@
             background: var(--color-primary);
             color: white;
         }
+
+    /* Team name labels */
+    .grid-with-labels {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+    }
+
+    .team-horizontal-label {
+        font-size: 1.2rem;
+        font-weight: 600;
+        color: var(--color-primary);
+        margin-bottom: 0.5rem;
+        text-align: center;
+    }
+
+    .grid-and-vertical-label {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+    }
+
+    .team-vertical-label {
+        font-size: 1.2rem;
+        font-weight: 600;
+        color: var(--color-primary);
+        writing-mode: vertical-rl;
+        transform: rotate(180deg);
+        text-align: center;
+    }
+
     </style>
 </head>
 <body>
@@ -487,14 +519,14 @@
         <!-- View Selector -->
         <div id="viewSelector">
             <div class="view-tabs">
-                <button class="view-tab active" onclick="showView(event, 'home')">Home</button>
-                <button class="view-tab" onclick="showView(event, 'access')">Join Grid</button>
+                <button class="view-tab" onclick="showView(event, 'home')">Home</button>
+                <button class="view-tab active" onclick="showView(event, 'access')">Join Grid</button>
                 <button class="view-tab" onclick="showView(event, 'manage')">Manage Grid</button>
             </div>
         </div>
 
         <!-- Home View -->
-        <div id="homeView">
+        <div id="homeView" class="hidden">
             <div class="card">
                 <h2>Welcome to Square Pool Manager</h2>
                 <p style="margin-bottom: 1rem;">Create and manage square pools for your favorite games. Perfect for Super Bowl parties, playoffs, and any sporting event!</p>
@@ -509,7 +541,7 @@
         </div>
 
         <!-- Access Grid View -->
-        <div id="accessView" class="hidden">
+        <div id="accessView">   
             <div class="card">
                 <h2>Join a Grid</h2>
                 <p style="margin-bottom: 1rem;">Enter the access code to view and claim squares</p>
@@ -558,8 +590,13 @@
                 </div>
 
                 <div class="input-group">
-                    <label for="eventName">Event/Game *</label>
-                    <input type="text" id="eventName" required placeholder="Chiefs vs Eagles">
+                    <label for="team1Name">Team 1 Name (Horizontal Header)</label>
+                    <input type="text" id="team1Name" required placeholder="Kansas City">
+                </div>
+
+                <div class="input-group">
+                    <label for="team2Name">Team 2 Name (Vertical Side)</label>
+                    <input type="text" id="team2Name" required placeholder="Philadelphia">
                 </div>
 
                 <div class="input-group">
@@ -624,7 +661,7 @@
 
                 <div class="input-group">
                     <label for="claimPhone">Phone Number *</label>
-                    <input type="tel" id="claimPhone" required placeholder="(555) 123-4567" pattern="\([0-9]{3}\) [0-9]{3}-[0-9]{4}">
+                    <input type="tel" id="claimPhone" required placeholder="(555) 123-4567" pattern="\([0-9]{3}\) [0-9]{3}-[0-9]{4}" oninput="formatPhoneNumber(this)">
                     <small style="color: var(--color-text-secondary);">Format: (XXX) XXX-XXXX</small>
                 </div>
 
@@ -899,7 +936,9 @@ function createGrid(e) {
     const grid = {
         id: Date.now(),
         name: document.getElementById('gridName').value,
-        eventName: document.getElementById('eventName').value,
+        team1Name: document.getElementById('team1Name').value,
+        team2Name: document.getElementById('team2Name').value,
+        eventName: document.getElementById('team1Name').value + ' vs ' + document.getElementById('team2Name').value,
         eventDate: document.getElementById('eventDate').value,
         pricePerSquare: parseFloat(document.getElementById('pricePerSquare').value),
         payoutFrequency: frequency,
@@ -988,6 +1027,41 @@ function showSuccessBanner(message) {
                 document.getElementById('managerGridView').classList.add('hidden');
             }
         }
+
+        // Auto-format phone numbers as user types
+        function formatPhoneNumber(input) {
+        // Get the input value and remove all non-digit characters
+         let value = input.value.replace(/\D/g, '');
+    
+         // Store cursor position
+         let cursorPosition = input.selectionStart;
+        let oldLength = input.value.length;
+    
+        // Format the phone number
+        let formattedValue = '';
+        if (value.length > 0) {
+             formattedValue = '(' + value.substring(0, 3);
+        if (value.length >= 3) {
+            formattedValue += ') ' + value.substring(3, 6);
+        }
+        if (value.length >= 6) {
+            formattedValue += '-' + value.substring(6, 10);
+        }
+    }
+    
+        // Update the input value
+        input.value = formattedValue;
+    
+        // Adjust cursor position to account for formatting characters
+        let newLength = formattedValue.length;
+        let lengthDiff = newLength - oldLength;
+        let newCursorPosition = cursorPosition + lengthDiff;
+    
+        // Set cursor position
+        if (newCursorPosition < 0) newCursorPosition = 0;
+        if (newCursorPosition > newLength) newCursorPosition = newLength;
+            input.setSelectionRange(newCursorPosition, newCursorPosition);
+}
 
         // Render my grids list
         function renderMyGrids() {
@@ -1225,9 +1299,16 @@ async function accessManagerGrid() {
             if (!currentGrid) return '';
             const canClaim = !currentGrid.numbersAssigned;
             
-            let html = '<div class="card"><h2>Grid</h2><div class="grid-container"><div class="grid">';
-            
-            html += '<div class="grid-cell grid-header"></div>';
+            let html = '<div class="card"><h2>Grid</h2>';
+
+            // Add team name labels
+            html += '<div class="grid-with-labels">';
+            html += `<div class="team-horizontal-label">${currentGrid.team1Name || currentGrid.eventName}</div>`;
+            html += '<div class="grid-and-vertical-label">';
+            html += `<div class="team-vertical-label">${currentGrid.team2Name || ''}</div>`;
+            html += '<div class="grid-container"><div class="grid">';
+
+                        html += '<div class="grid-cell grid-header"></div>';
             
             for (let col = 0; col < 10; col++) {
                 const num = currentGrid.colNumbers[col];
@@ -1270,7 +1351,7 @@ async function accessManagerGrid() {
                 }
             }
             
-            html += '</div></div></div>';
+            html += '</div></div></div></div></div>';
             return html;
         }
 
@@ -1365,7 +1446,7 @@ async function accessManagerGrid() {
                     </div>
                     <div class="input-group">
                         <label for="editSquarePhone">Phone Number</label>
-                        <input type="tel" id="editSquarePhone" required value="${square.owner.phone}" pattern="\\([0-9]{3}\\) [0-9]{3}-[0-9]{4}">
+                        <input type="tel" id="editSquarePhone" required value="${square.owner.phone}" pattern="\\([0-9]{3}\\) [0-9]{3}-[0-9]{4}" oninput="formatPhoneNumber(this)">
                         <small style="color: var(--color-text-secondary);">Format: (XXX) XXX-XXXX</small>
                     </div>
                     <div class="toolbar">
